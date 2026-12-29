@@ -1664,14 +1664,6 @@ h3 {
   max-width: 840px;
 }
 
-.coach-transcript {
-  margin-top: 24px;
-}
-
-.coach-transcript .chat-message {
-  max-width: 88%;
-}
-
 .coach-question {
   display: flex;
   gap: 15px;

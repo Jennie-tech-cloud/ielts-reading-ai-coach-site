@@ -800,21 +800,6 @@ async function renderCoach() {
     return;
   }
   const prompt = state.coachPrompt || data.reply;
-  const dialogue = Array.isArray(session.state.dialogue) ? session.state.dialogue : [];
-  const previousDialogue =
-    dialogue.at(-1)?.role === "assistant" ? dialogue.slice(0, -1) : dialogue;
-  const transcriptHtml = previousDialogue.length
-    ? `<div class="coach-transcript chat-thread" aria-label="此前对话记录">
-        ${previousDialogue
-          .map(
-            (message) => `<div class="chat-message ${message.role === "user" ? "user" : "assistant"}">
-              <span class="chat-role">${message.role === "user" ? "你" : "教练"}</span>
-              <p>${escapeHtml(message.content)}</p>
-            </div>`,
-          )
-          .join("")}
-      </div>`
-    : "";
   const understood = [
     session.state.stage ? `当前判断：${session.state.stage}` : "",
     session.state.currentScore ? `当前约 ${session.state.currentScore} 分` : "",
@@ -832,7 +817,6 @@ async function renderCoach() {
       )}
       <section class="coach-dialogue">
         ${understood.length ? `<div class="understood-strip">${understood.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}</div>` : ""}
-        ${transcriptHtml}
         <div class="coach-question">
           <span class="coach-step-number">问</span>
           <p>${escapeHtml(prompt || "请告诉我你目前的真实情况。")}</p>
@@ -1378,7 +1362,7 @@ async function renderProfile() {
   const analysisText = LOCAL_MODE
     ? "当前分享版只使用浏览器内的规则教练，不连接外部模型，也不会把你的题目发送给模型服务。"
     : state.system?.modelConfigured
-      ? `已配置模型 ${escapeHtml(state.system.aiModel || "")}；模型参与复盘对话，判断仍保留规则与方法依据。`
+      ? `已配置模型 ${escapeHtml(state.system.aiModel || "")}；模型辅助理解教练对话中的口语表达并增强复盘，档案事实和计划仍由规则校验。`
       : "当前使用本地规则教练；配置模型密钥后会启用可选的对话增强，失败时自动回退规则。";
   const exportText = LOCAL_MODE
     ? "可以随时把当前浏览器中的学习数据导出为文件。清空后数据无法恢复，界面偏好和称呼会保留。"
@@ -1960,8 +1944,30 @@ document.addEventListener("submit", async (event) => {
         },
       });
       state.coachPrompt = payload.reply;
-      if (payload.session.plan) showToast("学习地图已生成，下一步行动已加入总览。");
       await renderCoach();
+      if (payload.session.plan) {
+        showToast("学习地图已生成，下一步行动已加入总览。");
+      } else {
+        const understood = [
+          payload.session.state.currentScore
+            ? `当前约 ${payload.session.state.currentScore} 分`
+            : "",
+          payload.session.state.targetScore ? `目标 ${payload.session.state.targetScore} 分` : "",
+          payload.session.state.examLabel ||
+          payload.session.state.timeline ||
+          payload.session.state.examText
+            ? `考试时间 ${payload.session.state.examLabel || payload.session.state.timeline || payload.session.state.examText}`
+            : "",
+          payload.session.state.weeklyHours
+            ? `每周 ${payload.session.state.weeklyHours} 小时`
+            : "",
+        ].filter(Boolean);
+        showToast(
+          understood.length
+            ? `回答已记录：${understood.join(" · ")}`
+            : "回答已记录，教练已更新下一问。",
+        );
+      }
     } catch (error) {
       if (errorElement) errorElement.textContent = error.message;
       button.disabled = false;

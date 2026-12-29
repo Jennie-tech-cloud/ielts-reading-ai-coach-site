@@ -4,13 +4,13 @@ import {
   coachQuestion,
   historyProfile,
   initialCoachState,
-} from "./lib/coach.mjs";
+} from "./lib/coach.mjs?v=e03b4a661f8f";
 import {
   advanceReviewConversation,
   initialReviewState,
   parseNotebookCommands,
   reviewBaseline,
-} from "./lib/review-coach.mjs";
+} from "./lib/review-coach.mjs?v=e03b4a661f8f";
 
 const STORAGE_KEY = "ielts-reading-coach-share-v1";
 const REVIEW_TYPES = new Set([
@@ -622,4 +622,4 @@ window.fetch = async (input, init = {}) => {
   }
 };
 
-await import("./app.js");
+await import("./app.js?v=e03b4a661f8f");
