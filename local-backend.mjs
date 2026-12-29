@@ -487,13 +487,22 @@ async function route(path, method, body = {}) {
 
   if (path === "/api/coach" && method === "GET") {
     const session = state.coachSessions.at(-1) || null;
+    let reply = null;
+    if (session) {
+      const recovered = advanceCoach(structuredClone(session.state), "");
+      if (JSON.stringify(recovered.state) !== JSON.stringify(session.state)) {
+        session.state = recovered.state;
+        saveState();
+      }
+      reply = recovered.reply;
+    }
     return {
       status: 200,
       data: {
         ok: true,
         hasSession: Boolean(session),
         session: session ? coachPayload(session) : null,
-        reply: session ? coachQuestion(structuredClone(session.state)) : null,
+        reply,
         history: historyProfile(state.historyRecords),
       },
     };
@@ -531,7 +540,8 @@ async function route(path, method, body = {}) {
         },
       };
     }
-    const next = advanceCoach(structuredClone(session.state), String(body.message || ""));
+    const recovered = advanceCoach(structuredClone(session.state), "");
+    const next = advanceCoach(recovered.state, String(body.message || ""));
     session.state = next.state;
     if (session.state.completed && session.state.priorityConfirmed && !session.plan) {
       session.plan = buildCoachPlan(

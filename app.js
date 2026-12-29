@@ -800,11 +800,28 @@ async function renderCoach() {
     return;
   }
   const prompt = state.coachPrompt || data.reply;
+  const dialogue = Array.isArray(session.state.dialogue) ? session.state.dialogue : [];
+  const previousDialogue =
+    dialogue.at(-1)?.role === "assistant" ? dialogue.slice(0, -1) : dialogue;
+  const transcriptHtml = previousDialogue.length
+    ? `<div class="coach-transcript chat-thread" aria-label="此前对话记录">
+        ${previousDialogue
+          .map(
+            (message) => `<div class="chat-message ${message.role === "user" ? "user" : "assistant"}">
+              <span class="chat-role">${message.role === "user" ? "你" : "教练"}</span>
+              <p>${escapeHtml(message.content)}</p>
+            </div>`,
+          )
+          .join("")}
+      </div>`
+    : "";
   const understood = [
     session.state.stage ? `当前判断：${session.state.stage}` : "",
     session.state.currentScore ? `当前约 ${session.state.currentScore} 分` : "",
     session.state.targetScore ? `目标 ${session.state.targetScore} 分` : "",
-    session.state.timeline || session.state.examText ? `时间：${session.state.timeline || session.state.examText}` : "",
+    session.state.examLabel || session.state.timeline || session.state.examText
+      ? `时间：${session.state.examLabel || session.state.timeline || session.state.examText}`
+      : "",
   ].filter(Boolean);
   setView(`
     <div class="page">
@@ -815,6 +832,7 @@ async function renderCoach() {
       )}
       <section class="coach-dialogue">
         ${understood.length ? `<div class="understood-strip">${understood.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}</div>` : ""}
+        ${transcriptHtml}
         <div class="coach-question">
           <span class="coach-step-number">问</span>
           <p>${escapeHtml(prompt || "请告诉我你目前的真实情况。")}</p>
