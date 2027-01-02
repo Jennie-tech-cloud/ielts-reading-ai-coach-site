@@ -527,8 +527,9 @@ async function renderReviewLibrary() {
           <h2>导入一道错题</h2>
           <form data-form="review-create">
             <div class="field-row">
-              <div class="field"><label for="reviewTitle">便于识别的标题</label><input id="reviewTitle" name="title" placeholder="例如：C13T2P1 判断题 Q3" /></div>
+              <div class="field"><label for="reviewTitle">便于识别的标题</label><input id="reviewTitle" name="title" placeholder="例如：C13T2P1 选择题 Q3" /></div>
               <div class="field"><label for="reviewType">题型</label><select id="reviewType" name="questionType">
+                <option value="" selected>自动识别题型（推荐）</option>
                 <option value="tfng">TRUE / FALSE / NOT GIVEN</option>
                 <option value="ynng">YES / NO / NOT GIVEN</option>
                 <option value="sentence_completion">句子/摘要/表格填空</option>
@@ -608,7 +609,7 @@ async function renderReviewCase(caseId) {
       ${pageHeading(
         "Review Conversation",
         item.title,
-        item.issueLabel || "正在通过对话确认问题",
+        `${item.state?.typeLabel || item.typeLabel || "阅读题"} · ${item.issueLabel || "正在通过对话确认问题"}`,
         `<a class="btn" href="#/review">返回复盘列表</a>`,
       )}
       <div class="review-case-layout">

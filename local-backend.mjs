@@ -4,13 +4,15 @@ import {
   coachQuestion,
   historyProfile,
   initialCoachState,
-} from "./lib/coach.mjs?v=e03b4a661f8f";
+} from "./lib/coach.mjs?v=e5216e7485d9";
 import {
   advanceReviewConversation,
+  inferReviewQuestionType,
   initialReviewState,
   parseNotebookCommands,
   reviewBaseline,
-} from "./lib/review-coach.mjs?v=e03b4a661f8f";
+  resolveReviewQuestionType,
+} from "./lib/review-coach.mjs?v=e5216e7485d9";
 
 const STORAGE_KEY = "ielts-reading-coach-share-v1";
 const REVIEW_TYPES = new Set([
@@ -151,6 +153,32 @@ function parseReviewOptions(value) {
     .map((item) => item.trim())
     .filter(Boolean)
     .slice(0, 30);
+}
+
+function repairReviewCaseType(item) {
+  const inferred = inferReviewQuestionType(item);
+  if (inferred.type === item.questionType) return false;
+  const previousTurns = item.state?.turns || 0;
+  item.questionType = inferred.type;
+  item.state = {
+    ...initialReviewState({ ...item, questionType: inferred.type }),
+    turns: previousTurns,
+  };
+  if (!item.messages.some((message) => message.role === "user")) {
+    const baseline = reviewBaseline({ ...item, questionType: inferred.type });
+    item.messages[0] = {
+      ...(item.messages[0] || { id: nextId("message"), createdAt: nowIso() }),
+      role: "assistant",
+      content: baseline.initialQuestion,
+      metadata: {
+        sources: ["阅读复盘｜先取证，再归因"],
+        suggestions: [],
+        baselineCode: baseline.code,
+      },
+      createdAt: item.messages[0]?.createdAt || nowIso(),
+    };
+  }
+  return true;
 }
 
 function sortedCases() {
@@ -353,7 +381,6 @@ async function route(path, method, body = {}) {
     };
   }
   if (path === "/api/review-cases" && method === "POST") {
-    const questionType = REVIEW_TYPES.has(body.questionType) ? body.questionType : "other";
     const passage = String(body.passage || "").trim().slice(0, 50_000);
     const prompt = String(body.prompt || "").trim().slice(0, 5000);
     const userAnswer = String(body.userAnswer || "").trim().slice(0, 1000);
@@ -362,18 +389,28 @@ async function route(path, method, body = {}) {
       throw new ApiError(400, "请至少提供原文、题目、你的答案和正确答案。");
     }
     const title = String(body.title || prompt.slice(0, 70)).trim().slice(0, 160);
-    const baseline = reviewBaseline({ questionType });
+    const options = parseReviewOptions(body.options);
+    const reviewInput = {
+      questionType: REVIEW_TYPES.has(body.questionType) ? body.questionType : "",
+      passage,
+      prompt,
+      options,
+      userAnswer,
+      correctAnswer,
+    };
+    const questionType = resolveReviewQuestionType(reviewInput);
+    const baseline = reviewBaseline({ ...reviewInput, questionType });
     const item = {
       id: nextId("reviewCase"),
       title,
       questionType,
       passage,
       prompt,
-      options: parseReviewOptions(body.options),
+      options,
       userAnswer,
       correctAnswer,
       initialThought: String(body.initialThought || "").trim().slice(0, 3000),
-      state: initialReviewState({ questionType }),
+      state: initialReviewState({ ...reviewInput, questionType }),
       status: "clarifying",
       issue: null,
       issueLabel: null,
@@ -402,6 +439,7 @@ async function route(path, method, body = {}) {
   if (reviewCaseMatch && method === "GET") {
     const item = state.reviewCases.find((entry) => entry.id === Number(reviewCaseMatch[1]));
     if (!item) throw new ApiError(404, "复盘记录不存在。");
+    if (repairReviewCaseType(item)) saveState();
     return { status: 200, data: { ok: true, reviewCase: structuredClone(item) } };
   }
 
@@ -409,11 +447,14 @@ async function route(path, method, body = {}) {
   if (reviewMessageMatch && method === "POST") {
     const item = state.reviewCases.find((entry) => entry.id === Number(reviewMessageMatch[1]));
     if (!item) throw new ApiError(404, "复盘记录不存在。");
+    repairReviewCaseType(item);
     const message = String(body.message || "").trim().slice(0, 4000);
     if (!message) throw new ApiError(400, "请先写下你当时的想法或下一步。");
     const review = {
       questionType: item.questionType,
+      passage: item.passage,
       prompt: item.prompt,
+      options: item.options,
       userAnswer: item.userAnswer,
       correctAnswer: item.correctAnswer,
     };
@@ -422,6 +463,7 @@ async function route(path, method, body = {}) {
       state: structuredClone(item.state),
       message,
     });
+    item.questionType = next.state.questionType;
     const notebookAdded = [];
     for (const command of parseNotebookCommands(message, review)) {
       const saved = addNotebookEntry({ ...command, sourceCaseId: item.id });
@@ -622,4 +664,4 @@ window.fetch = async (input, init = {}) => {
   }
 };
 
-await import("./app.js?v=e03b4a661f8f");
+await import("./app.js?v=e5216e7485d9");
